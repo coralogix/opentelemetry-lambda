@@ -8,6 +8,13 @@ To use, add the layer to your function configuration and then set `AWS_LAMBDA_EX
 [AWS SDK v2 instrumentation](https://github.com/aspecto-io/opentelemetry-ext-js/tree/master/packages/instrumentation-aws-sdk) is also
 included and loaded automatically if you use the AWS SDK v2.
 
+## Response streaming
+
+Wrap your exported handler with `awslambda.streamifyResponse()` to enable response streaming. During
+initialization, the layer loads your handler and forwards its streaming marker and any custom high water
+mark to the Lambda runtime. The same behavior applies to bundled handlers and ES modules that use
+top-level `await`. No layer environment override is needed.
+
 ## Building
 
 ### Requirements

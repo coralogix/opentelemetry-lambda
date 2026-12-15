@@ -58,21 +58,7 @@ function syncStreamingMetadata(target: LambdaHandlerWithMetadata, source: Handle
   }
 }
 
-function syncPreconfiguredStreamingMetadata(target: LambdaHandlerWithMetadata) {
-  if (parseBooleanEnvvar('CX_LAMBDA_HANDLER_STREAMING') !== true) {
-    return;
-  }
-
-  target[AWS_HANDLER_STREAMING_SYMBOL] = 'response';
-
-  const highWaterMark = Number(
-    process.env.CX_LAMBDA_HANDLER_STREAMING_HIGH_WATER_MARK
-  );
-  if (Number.isInteger(highWaterMark) && highWaterMark > 0) {
-    target[AWS_HANDLER_STREAMING_HIGH_WATER_MARK_SYMBOL] = highWaterMark;
-  }
-}
-
+diag.debug(`Initialization: Loading original handler ${process.env.CX_ORIGINAL_HANDLER}`);
 const originalHandlerPromise = load(
   process.env.LAMBDA_TASK_ROOT,
   process.env.CX_ORIGINAL_HANDLER
@@ -124,17 +110,12 @@ const exportedHandler = (async (...args: any[]) => {
   }
 }) as LambdaHandlerWithMetadata;
 
-syncPreconfiguredStreamingMetadata(exportedHandler);
-
-// We want user code to get initialized during lambda init phase
-try {
-  (async () => {
-    diag.debug(`Initialization: Loading original handler ${process.env.CX_ORIGINAL_HANDLER}`);
-    const originalHandler = await originalHandlerPromise;
-    syncStreamingMetadata(exportedHandler, originalHandler as Handler);
-    diag.debug(`Initialization: Original handler loaded`);
-  })();
-} catch (e) {}
+// The runtime reads the handler's streaming metadata as soon as the bridge loads.
+export const handlerReady = originalHandlerPromise.then(originalHandler => {
+  syncStreamingMetadata(exportedHandler, originalHandler as Handler);
+  diag.debug(`Initialization: Original handler loaded`);
+  return exportedHandler;
+});
 
 if (parseBooleanEnvvar("OTEL_WARM_UP_EXPORTER") ?? true) {
   // We want exporter code to get initialized during lambda init phase

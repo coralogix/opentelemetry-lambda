@@ -2,7 +2,7 @@ import { diag, Span } from '@opentelemetry/api';
 import { Instrumentation, registerInstrumentations } from '@opentelemetry/instrumentation';
 import { NormalizedResponse, AwsSdkRequestHookInformation, AwsSdkResponseHookInformation } from '@opentelemetry/instrumentation-aws-sdk';
 import { PgResponseHookInformation } from '@opentelemetry/instrumentation-pg';
-import { OTEL_PAYLOAD_SIZE_LIMIT, OtelAttributes, parseBooleanEnvvar } from './common';
+import { OtelAttributes, parseBooleanEnvvar, stringifyAwsSdkRequestPayload, truncatePayload } from './common';
 import { RequestOptions } from 'http';
 
 declare global {
@@ -95,7 +95,7 @@ function defaultConfigureInstrumentations(): Instrumentation[] {
             const data = JSON.stringify(responseInfo?.data?.rows);
             span.setAttribute(
               OtelAttributes.DB_RESPONSE,
-              data.substring(0, OTEL_PAYLOAD_SIZE_LIMIT)
+              truncatePayload(data)
             );
           }
         } catch (e) {
@@ -121,7 +121,7 @@ function defaultConfigureInstrumentations(): Instrumentation[] {
         if (data !== undefined) {
           span.setAttribute(
             OtelAttributes.DB_RESPONSE,
-            data.substring(0, OTEL_PAYLOAD_SIZE_LIMIT)
+            truncatePayload(data)
           );
         }
       },
@@ -135,11 +135,15 @@ function defaultConfigureInstrumentations(): Instrumentation[] {
       preRequestHook: (span: Span, { request }: AwsSdkRequestHookInformation) => {
         diag.debug(`preRequestHook for ${request.serviceName}.${request.commandName}`)
 
-        const data = JSON.stringify(request.commandInput);
+        const data = stringifyAwsSdkRequestPayload(
+          request.serviceName,
+          request.commandName,
+          request.commandInput,
+        );
         if (data !== undefined) {
           span.setAttribute(
             OtelAttributes.RPC_REQUEST_PAYLOAD,
-            data.substring(0, OTEL_PAYLOAD_SIZE_LIMIT)
+            truncatePayload(data)
           );
         }
       },
@@ -177,7 +181,7 @@ function setResponsePayloadAttribute(span: Span, payload: string | undefined) {
   if (payload !== undefined) {
     span.setAttribute(
       OtelAttributes.RPC_RESPONSE_PAYLOAD,
-      payload.substring(0, OTEL_PAYLOAD_SIZE_LIMIT)
+      truncatePayload(payload)
     );
   }
 }

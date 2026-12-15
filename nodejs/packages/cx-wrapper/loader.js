@@ -64,7 +64,10 @@ async function loadUserModule(resolvedPath) {
     // eslint-disable-next-line global-require, import/no-dynamic-require
     return require(resolvedPath);
   } catch (err) {
-    if (err?.code === 'ERR_REQUIRE_ESM') {
+    if (
+      err?.code === 'ERR_REQUIRE_ESM' ||
+      err?.code === 'ERR_REQUIRE_ASYNC_MODULE'
+    ) {
       const url = pathToFileURL(resolvedPath).href;
       logDebug(
         `Handler module is ESM. Retrying with dynamic import: ${url} (${err.message})`
