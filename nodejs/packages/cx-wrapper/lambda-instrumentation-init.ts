@@ -8,7 +8,7 @@ import {
 } from '@opentelemetry/api';
 import { registerInstrumentations } from '@opentelemetry/instrumentation';
 import { AwsLambdaInstrumentation, AwsLambdaInstrumentationConfig } from '@opentelemetry/instrumentation-aws-lambda';
-import { OTEL_PAYLOAD_SIZE_LIMIT, OtelAttributes } from './common.js';
+import { OTEL_PAYLOAD_SIZE_LIMIT, OtelAttributes, truncatePayload } from './common.js';
 
 declare global {
   function configureLambdaInstrumentation(config: AwsLambdaInstrumentationConfig): AwsLambdaInstrumentationConfig
@@ -26,7 +26,7 @@ export function makeLambdaInstrumentation(): AwsLambdaInstrumentation {
       if (data !== undefined) {
         span.setAttribute(
           OtelAttributes.RPC_REQUEST_PAYLOAD,
-          data.substring(0, OTEL_PAYLOAD_SIZE_LIMIT)
+          truncatePayload(data)
         );
       }
     },
